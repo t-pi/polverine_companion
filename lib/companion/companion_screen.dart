@@ -50,6 +50,31 @@ class _CompanionScreenState extends State<CompanionScreen> {
     );
     if (selection != null) {
       await brain.connectBleDevice(selection);
+      if (!mounted) return;
+      final collectInBackground = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Collect in background?'),
+          content: const Text(
+            'Keep Polverine collection running while this app is minimized?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Not now'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Start'),
+            ),
+          ],
+        ),
+      );
+      if (collectInBackground == true) {
+        await brain.startBackgroundCollection(
+          selection.device.remoteId.toString(),
+        );
+      }
     }
   }
 
@@ -118,6 +143,60 @@ class _CompanionScreenState extends State<CompanionScreen> {
               if (mounted) Navigator.pop(context);
             },
           ),
+          StatefulBuilder(
+            builder: (context, setDrawerState) {
+              return FutureBuilder<Map<String, Object>>(
+                future: () async {
+                  final running = await brain.isBackgroundCollectionRunning();
+                  final status = await brain.backgroundCollectionStatus();
+                  return <String, Object>{
+                    'running': running,
+                    'status': status['status'] ?? 'Unknown',
+                    'lastReceive': status['lastReceive'] ?? '',
+                    'heartbeat': status['heartbeat'] ?? '',
+                  };
+                }(),
+                builder: (context, snapshot) {
+                  final running = snapshot.data?['running'] == true;
+                  final status =
+                      snapshot.data?['status'] as String? ?? 'Unknown';
+                  final lastReceive = snapshot.data?['lastReceive'] as String?;
+                  final lastReceiveText = _formatServiceTimestamp(lastReceive);
+                  final subtitle = running
+                      ? '$status${lastReceiveText.isEmpty ? '' : '\nLast data: $lastReceiveText'}'
+                      : 'Not running';
+                  return ListTile(
+                    leading: Icon(
+                      running
+                          ? Icons.radio_button_checked
+                          : Icons.stop_circle_outlined,
+                      color: running ? Colors.green : null,
+                    ),
+                    title: Text(
+                      running
+                          ? 'Stop background collection'
+                          : 'Start background collection',
+                    ),
+                    subtitle: Text(subtitle),
+                    onTap: () async {
+                      if (running) {
+                        await brain.stopBackgroundCollection();
+                      } else {
+                        final deviceId = brain
+                            .bleDeviceManager
+                            ?.myBleDevice
+                            .remoteId
+                            .toString();
+                        if (deviceId == null) return;
+                        await brain.startBackgroundCollection(deviceId);
+                      }
+                      setDrawerState(() {});
+                    },
+                  );
+                },
+              );
+            },
+          ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.file_download),
@@ -149,6 +228,15 @@ class _CompanionScreenState extends State<CompanionScreen> {
         ],
       ),
     );
+  }
+
+  String _formatServiceTimestamp(String? value) {
+    if (value == null || value.isEmpty) return '';
+    final parsed = DateTime.tryParse(value);
+    if (parsed == null) return value;
+    final local = parsed.toLocal();
+    return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')} '
+        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}:${local.second.toString().padLeft(2, '0')}';
   }
 
   String _value(double? value, String unit) =>

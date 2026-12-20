@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/services.dart';
@@ -9,11 +10,14 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../bluetooth/ble_device_manager.dart';
 import '../bluetooth/find_ble_devices_screen.dart';
 import '../bluetooth/polverine_device.dart';
+import '../background/polverine_background.dart';
 import '../export/geojson_exporter.dart';
 import '../location/location_manager.dart';
 import '../measurement/environmental_colors.dart';
@@ -176,6 +180,32 @@ class PolverineBrain {
     } on FormatException catch (error) {
       errorStream.add('Could not create the database export: $error');
     }
+  }
+
+  Future<void> startBackgroundCollection(String remoteId) async {
+    await Permission.notification.request();
+    await Permission.location.request();
+    await Permission.locationAlways.request();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(backgroundDeviceIdKey, remoteId);
+    await FlutterBackgroundService().startService();
+  }
+
+  Future<void> stopBackgroundCollection() async {
+    final service = FlutterBackgroundService();
+    service.invoke('stop');
+  }
+
+  Future<bool> isBackgroundCollectionRunning() =>
+      FlutterBackgroundService().isRunning();
+
+  Future<Map<String, String?>> backgroundCollectionStatus() async {
+    final preferences = await SharedPreferences.getInstance();
+    return <String, String?>{
+      'status': preferences.getString(backgroundStatusKey),
+      'lastReceive': preferences.getString(backgroundLastReceiveKey),
+      'heartbeat': preferences.getString(backgroundHeartbeatKey),
+    };
   }
 
   void _onBleError(Object error, StackTrace _) {
