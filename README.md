@@ -1,6 +1,14 @@
 # Polverine Companion
 
-Android companion app for the `POLVERINE_FULL_BLE_DEMO` firmware.
+Android companion app for the [`POLVERINE_FULL_BLE_DEMO`](https://github.com/BlackIoT/Polverine/tree/main/POLVERINE_FULL_BLE_DEMO) firmware of the [Polverine board from Blackiot](https://www.blackiot.swiss/products/polverine/index.html)
+
+<table>
+    <tr>
+        <td><img src="assets\polverine_companion_screenshot.png" alt="Screenshot of app with latest Polverine readings and a map extract showing different air quality values along a track" width="200"></td>
+        <td><img src="assets\polverine_in_action.jpg" alt="Polverine development board on a USB cable with a table and a cup in the background" width="300">
+        </td>
+    </tr>
+</table>
 
 The app discovers Polverine BLE devices, connects to the custom BLE serial
 profile, decodes newline-delimited JSON from the BMV080 and BME690 sensors,
